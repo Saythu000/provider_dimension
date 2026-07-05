@@ -1,0 +1,17 @@
+{
+  "SubLayerProcessing": [
+    {
+      "SubGroupEntity": "dimprovider",
+      "DestinationTable": "#clientCode.gold.dimprovider",
+      "SourceTables": [
+        {
+          "Entity": "provider_hierarchy",
+          "SourceTable": "#clientCode.silver.provider_hierarchy",
+          "SourceFormat": "delta"
+        }
+      ],
+      "SQLScriptPath": "DataProcessing/dimprovider_processing.sql",
+      "MergeScriptPath": "DataUpdate/dimprovider_update.sql"
+    }
+  ]
+}
