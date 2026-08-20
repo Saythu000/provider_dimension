@@ -16,7 +16,7 @@ subGroupConfigPath = os.path.join(project_root, "DimProvider/Gold/Schema/dimProv
 
 print(f"Client Container: {clientContainer}")
 print(f"Config Path: {subGroupConfigPath}")
-print(f"Source: {clientContainer}.silver.provider_hierarchy → Destination: {clientContainer}.gold.dimprovider")
+print(f"Source: {clientContainer}.silver.provider_hierarchy & {clientContainer}.silver.provider → Destination: {clientContainer}.gold.dimprovider")
 
 # COMMAND ----------
 

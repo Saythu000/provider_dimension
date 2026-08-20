@@ -69,19 +69,24 @@ import os
 notebook_dir = os.getcwd()
 project_root = os.path.abspath(os.path.join(notebook_dir, "../.."))
 
-ClientId = "01"
-FileId = "01"
-FileLayoutId = "274"
-FileLayoutDescription = "ProviderHierarchy"
-ColumnDelimiter = ","
-HasHeader = "true"
-IgnoreHeader = "False"
-TextQualifier = "\""
+# Retrieve from widgets or fall back to defaults
+ClientId = dbutils.widgets.get("ClientID") or "01"
+FileId = dbutils.widgets.get("FileID") or "01"
+FileLayoutId = dbutils.widgets.get("FileLayoutID") or "274"
+FileLayoutDescription = dbutils.widgets.get("FileLayoutDescription") or ("ProviderHierarchy" if FileLayoutId == "274" else "Provider")
+ColumnDelimiter = dbutils.widgets.get("ColumnDelimiter") or ","
+HasHeader = dbutils.widgets.get("HasHeader") or "true"
+IgnoreHeader = dbutils.widgets.get("IgnoreHeader") or "False"
+TextQualifier = dbutils.widgets.get("TextQualifier") or "\""
 
-# Root combined path definitions 
-FullFileName = f"{project_root}/temp/274/provider_hierarchy.csv"
-SchemaFile = f"{project_root}/DimProvider/Bronze/Schema/provider_hierarchy_7.12_schema.json"
-ProcessedPath = f"{project_root}/temp/DimProvider/Bronze/Processed"
+if FileLayoutId == "274":
+    FullFileName = f"{project_root}/temp/274/provider_hierarchy_nonsolo.csv"
+    SchemaFile = f"{project_root}/DimProvider/Bronze/Schema/provider_hierarchy_7.12_schema.json"
+    ProcessedPath = "/Volumes/provider_274/bronze/processed_parquet/provider_hierarchy"
+else:
+    FullFileName = f"{project_root}/temp/837/provider1.csv"
+    SchemaFile = f"{project_root}/DimProvider/Bronze/Schema/provider_7.12_schema.json"
+    ProcessedPath = "/Volumes/provider_274/bronze/processed_parquet/provider"
 
 # COMMAND ----------
 

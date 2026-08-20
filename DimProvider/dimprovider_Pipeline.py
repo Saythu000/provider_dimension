@@ -1,4 +1,8 @@
 # Databricks notebook source
+# MAGIC %pip install pyx12==2.3.3 pyedi==1.1.0 --force-reinstall
+
+# COMMAND ----------
+
 # Programmatically restart python interpreter to load pyx12 2.3.3
 dbutils.library.restartPython()
 
@@ -15,6 +19,7 @@ dbutils.widgets.removeAll()
 
 # Wipe the bronze parquet folder
 dbutils.fs.rm("/Volumes/provider_274/bronze/processed_parquet/provider_hierarchy", recurse=True)
+dbutils.fs.rm("/Volumes/provider_274/bronze/processed_parquet/provider", recurse=True)
 
 # COMMAND ----------
 
@@ -40,10 +45,6 @@ except Exception:
 
 # COMMAND ----------
 
-# Force the exact pyx12 and pyedi versions that we verified locally in VSCode
-%pip install pyx12==2.3.3 pyedi==1.1.0 --force-reinstall
-
-# COMMAND ----------
 
 from Shared.EDIProcessing import EDIProcessor, CSVConverter
 from DimProvider.EDIProcessing.mapper import Mapper
@@ -114,8 +115,12 @@ def build_payloads(processed_files: list) -> str:
     
     for f in processed_files:
         specific_client_container = f"{ROOT_DIR}/temp/{f['layout_id']}"
-        schema_file = "provider_hierarchy_7.12_schema.json"
-        dest_folder = "provider_hierarchy"
+        if f['layout_id'] == "837":
+            schema_file = "provider_7.12_schema.json"
+            dest_folder = "provider"
+        else:
+            schema_file = "provider_hierarchy_7.12_schema.json"
+            dest_folder = "provider_hierarchy"
         
         process_list.append({
             "ClientID": f['client_id'],
@@ -151,10 +156,29 @@ def trigger_silver_notebooks(client_container_val: str):
             {"ClientContainer": client_container_val}
         )
         print("ProviderHierarchy completed successfully")
+
+        # Create Provider Person Bridge (for 837 integration)
+        print("\n=== Triggering ProviderPersonBridge (Silver Layer) ===")
+        dbutils.notebook.run(
+            f"{silver_notebooks_base}/ProviderPersonBridge", 
+            600, 
+            {"ClientContainer": client_container_val}
+        )
+        print("ProviderPersonBridge completed successfully")
+
+        # Create Provider table (for 837 integration)
+        print("\n=== Triggering Provider (Silver Layer) ===")
+        dbutils.notebook.run(
+            f"{silver_notebooks_base}/Provider", 
+            600, 
+            {"ClientContainer": client_container_val}
+        )
+        print("Provider completed successfully")
         
     except Exception as e:
         print(f"Silver layer processing failed: {e}")
         raise
+
 
 # COMMAND ----------
 
@@ -186,6 +210,9 @@ def main():
     base_274_dir = ROOT_DIR / "source/274"
     pending_274_dir = base_274_dir / "pending"
     
+    base_837_dir = ROOT_DIR / "source/837"
+    pending_837_dir = base_837_dir / "pending"
+    
     processed_files = []
     
     # Check for 274 (Provider Hierarchy) pending files
@@ -203,6 +230,22 @@ def main():
                 })
             except Exception as e:
                 print(f"Skipping 274 file {file_path.name}: {e}")
+
+    # Check for 837 (Provider Specialty/Claims) pending files
+    if pending_837_dir.exists():
+        incoming_837 = [f for f in pending_837_dir.iterdir() if f.is_file() and not f.name.startswith('.')]
+        for file_path in incoming_837:
+            try:
+                c_id, f_id, l_id, csv_filename, active_path = process_single_file(file_path, base_837_dir, "837")
+                processed_files.append({
+                    'client_id': c_id, 
+                    'file_id': f_id, 
+                    'layout_id': l_id,
+                    'csv_filename': csv_filename,
+                    'active_file_path': active_path
+                })
+            except Exception as e:
+                print(f"Skipping 837 file {file_path.name}: {e}")
 
     if not processed_files:
         print("No pending EDI files found to process. Proceeding directly to Silver and Gold layers.")
@@ -244,7 +287,10 @@ def main():
         
         # Transition: inprogress -> processed ONLY after complete success
         for f in processed_files:
-            move_file(f['active_file_path'], base_274_dir / "processed")
+            if f['layout_id'] == "837":
+                move_file(f['active_file_path'], base_837_dir / "processed")
+            else:
+                move_file(f['active_file_path'], base_274_dir / "processed")
         
         print("\nPipeline execution sequence completed successfully (Bronze → Silver → Gold).")
     except Exception as e:
@@ -252,7 +298,10 @@ def main():
         # Transition: inprogress -> failed on downstream failure
         for f in processed_files:
             if f['active_file_path'].exists():
-                move_file(f['active_file_path'], base_274_dir / "failed")
+                if f['layout_id'] == "837":
+                    move_file(f['active_file_path'], base_837_dir / "failed")
+                else:
+                    move_file(f['active_file_path'], base_274_dir / "failed")
         raise
 
 if __name__ == "__main__":
@@ -421,3 +470,36 @@ display(spark.sql("""
     FROM provider_274.gold.dimprovider
     ORDER BY providerID, isCurrent DESC
 """))
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC SELECT * FROM provider_274.silver.provider;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC SELECT * FROM provider_274.silver.provider_person_bridge;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC SELECT * FROM provider_274.silver.provider_hierarchy;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC SELECT * FROM provider_274.gold.dimprovider;
+
+# COMMAND ----------
+
+# MAGIC %sql
+# MAGIC -- 1. Insert Hospital Affiliation for John Doe
+# MAGIC INSERT INTO provider_274.silver.ref_hospital_affiliation (ProviderID, HospitalID)
+# MAGIC VALUES ('1982736452', 'HOSP999');
+# MAGIC
+# MAGIC -- 2. Insert Taxonomy specialty mappings
+# MAGIC INSERT INTO provider_274.silver.ref_provider_specialty (TaxonomyCode, Specialty, CMSSpecialtyCode)
+# MAGIC VALUES 
+# MAGIC ('123456789X', 'Internal Medicine', 11),
+# MAGIC ('987654321X', 'Cardiology', 6);

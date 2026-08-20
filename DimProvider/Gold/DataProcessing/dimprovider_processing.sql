@@ -4,8 +4,8 @@ WITH ProviderHierarchy AS (
     ,pgr.PROVIDERNPI AS npi
     ,pgr.LOCATIONTIN AS tin
     ,pgr.PROVIDERLASTNAME AS lastName
-    ,CAST(NULL AS string) AS firstName
-    ,CAST(NULL AS string) AS middleName
+    ,prov.FirstName AS firstName
+    ,prov.MiddleInitial AS middleName
     ,pgr.PHONENUMBER AS phoneNumber
     ,pgr.LOCATIONADDRESS1 AS address1
     ,pgr.LOCATIONADDRESS2 AS address2
@@ -17,44 +17,45 @@ WITH ProviderHierarchy AS (
     ,pgr.LOCATIONTIN AS poCode
     ,pgr.TIER2DESC AS poName
     ,CASE WHEN pgr.PROVIDERNPI IS NULL THEN '' ELSE pgr.LOCATIONDESC END AS providerSpecialtyDescription
-    ,CAST(NULL AS string) AS taxonomyCode1
-    ,CAST(NULL AS string) AS hpSpecialtyCode1
-    ,CAST(NULL AS string) AS advProviderSpecialtyCode1
-    ,CAST(NULL AS string) AS taxonomyCode2
-    ,CAST(NULL AS string) AS hpSpecialtyCode2
-    ,CAST(NULL AS string) AS advProviderSpecialtyCode2
-    ,CAST(NULL AS string) AS taxonomyCode3
-    ,CAST(NULL AS string) AS hpSpecialtyCode3
-    ,CAST(NULL AS string) AS advProviderSpecialtyCode3
-    ,CAST(NULL AS string) AS taxonomyCode4
-    ,CAST(NULL AS string) AS hpSpecialtyCode4
-    ,CAST(NULL AS string) AS advProviderSpecialtyCode4
-    ,CAST(NULL AS string) AS taxonomyCode5
-    ,CAST(NULL AS string) AS hpSpecialtyCode5
-    ,CAST(NULL AS string) AS advProviderSpecialtyCode5
-    ,CAST(NULL AS string) AS isPrescribePrivilege
-    ,CAST(NULL AS string) AS providerDEA
-    ,CAST(NULL AS string) AS payerID
-    ,CAST(NULL AS string) AS isContracted
-    ,CAST(NULL AS string) AS providerHAI
-    ,CAST(NULL AS string) AS hospitalID
-    ,CAST(NULL AS string) AS isExcludedFromProviderReporting
-    ,CAST(NULL AS string) AS altProvReporting1
-    ,CAST(NULL AS string) AS altProvReporting2
-    ,CAST(NULL AS string) AS altProvReporting3
-    ,CAST(NULL AS string) AS altProvReporting4
-    ,CAST(NULL AS string) AS altProvReporting5
-    ,CAST(NULL AS string) AS altProvReporting6
-    ,CAST(NULL AS string) AS altProvReporting7
-    ,CAST(NULL AS string) AS altProvReporting8
-    ,CAST(NULL AS string) AS altProvReporting9
-    ,CAST(NULL AS string) AS altProvReporting10
+    ,prov.TaxonomyCode1 AS taxonomyCode1
+    ,prov.HpSpecialtyCode1 AS hpSpecialtyCode1
+    ,prov.ADVProviderSpecialtyCode1 AS advProviderSpecialtyCode1
+    ,prov.TaxonomyCode2 AS taxonomyCode2
+    ,prov.HpSpecialtyCode2 AS hpSpecialtyCode2
+    ,prov.ADVProviderSpecialtyCode2 AS advProviderSpecialtyCode2
+    ,prov.TaxonomyCode3 AS taxonomyCode3
+    ,prov.HpSpecialtyCode3 AS hpSpecialtyCode3
+    ,prov.ADVProviderSpecialtyCode3 AS advProviderSpecialtyCode3
+    ,prov.TaxonomyCode4 AS taxonomyCode4
+    ,prov.HpSpecialtyCode4 AS hpSpecialtyCode4
+    ,prov.ADVProviderSpecialtyCode4 AS advProviderSpecialtyCode4
+    ,prov.TaxonomyCode5 AS taxonomyCode5
+    ,prov.HpSpecialtyCode5 AS hpSpecialtyCode5
+    ,prov.ADVProviderSpecialtyCode5 AS advProviderSpecialtyCode5
+    ,COALESCE(prov.PrescribePrivilege, 'Y') AS isPrescribePrivilege
+    ,prov.DEA AS providerDEA
+    ,prov.PayorID AS payerID
+    ,prov.Contracted AS isContracted
+    ,prov.ProviderHAI AS providerHAI
+    ,prov.HospitalID AS hospitalID
+    ,prov.ExcludeFromProviderReporting AS isExcludedFromProviderReporting
+    ,prov.AltProvReporting1 AS altProvReporting1
+    ,prov.AltProvReporting2 AS altProvReporting2
+    ,prov.AltProvReporting3 AS altProvReporting3
+    ,prov.AltProvReporting4 AS altProvReporting4
+    ,prov.AltProvReporting5 AS altProvReporting5
+    ,prov.AltProvReporting6 AS altProvReporting6
+    ,prov.AltProvReporting7 AS altProvReporting7
+    ,prov.AltProvReporting8 AS altProvReporting8
+    ,prov.AltProvReporting9 AS altProvReporting9
+    ,prov.AltProvReporting10 AS altProvReporting10
     ,'Targeted' AS programType
     ,'New - Targeted' AS practiceTargetedStatus
-    ,CAST(NULL AS string) AS ProductID
-    ,CAST(NULL AS string) AS ProviderType
+    ,COALESCE(prov.PayorID, pgr.TIER4ID) AS ProductID
+    ,pgr.LOCATIONIDTYPE AS ProviderType
     ,ROW_NUMBER() OVER(PARTITION BY pgr.PROVIDERID ORDER BY pgr.STARTDATE DESC) AS RowNumber
   FROM provider_hierarchy pgr
+  LEFT JOIN provider prov ON pgr.PROVIDERID = prov.ProviderID
 ),
 ProviderHierarchyFiltered AS (
   SELECT *

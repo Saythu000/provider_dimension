@@ -8,6 +8,11 @@
           "Entity": "provider_hierarchy",
           "SourceTable": "#clientCode.silver.provider_hierarchy",
           "SourceFormat": "delta"
+        },
+        {
+          "Entity": "provider",
+          "SourceTable": "#clientCode.silver.provider",
+          "SourceFormat": "delta"
         }
       ],
       "SQLScriptPath": "DataProcessing/dimprovider_processing.sql",
